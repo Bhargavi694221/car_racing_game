@@ -1,0 +1,602 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Car Racing Game</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Arial', sans-serif;
+        }
+        
+        body {
+            background: linear-gradient(to bottom, #1a1a2e, #16213e);
+            color: white;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            overflow: hidden;
+        }
+        
+        .game-container {
+            position: relative;
+            width: 400px;
+            height: 600px;
+            margin: 20px auto;
+            overflow: hidden;
+            border-radius: 10px;
+            box-shadow: 0 0 20px rgba(0, 0, 0, 0.5);
+        }
+        
+        #game-canvas {
+            background: #222;
+            width: 100%;
+            height: 100%;
+        }
+        
+        .dashboard {
+            display: flex;
+            justify-content: space-between;
+            width: 400px;
+            margin-bottom: 15px;
+            background: rgba(0, 0, 0, 0.5);
+            padding: 10px 20px;
+            border-radius: 10px;
+        }
+        
+        .score, .high-score, .lives {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        
+        .value {
+            font-size: 24px;
+            font-weight: bold;
+            color: #ffcc00;
+        }
+        
+        .label {
+            font-size: 14px;
+            color: #aaa;
+        }
+        
+        .screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            background: rgba(0, 0, 0, 0.8);
+            z-index: 10;
+            text-align: center;
+            padding: 20px;
+        }
+        
+        .title {
+            font-size: 36px;
+            margin-bottom: 20px;
+            color: #ffcc00;
+            text-shadow: 0 0 10px rgba(255, 204, 0, 0.5);
+        }
+        
+        .btn {
+            padding: 12px 30px;
+            background: #ffcc00;
+            color: #000;
+            border: none;
+            border-radius: 30px;
+            cursor: pointer;
+            font-size: 18px;
+            font-weight: bold;
+            margin: 10px;
+            transition: all 0.3s;
+        }
+        
+        .btn:hover {
+            background: #ffdd33;
+            transform: scale(1.05);
+            box-shadow: 0 0 15px rgba(255, 204, 0, 0.7);
+        }
+        
+        .instructions {
+            max-width: 350px;
+            margin: 20px 0;
+            line-height: 1.6;
+            color: #ccc;
+        }
+        
+        .controls {
+            display: flex;
+            justify-content: center;
+            margin-top: 20px;
+        }
+        
+        .key {
+            width: 40px;
+            height: 40px;
+            background: rgba(255, 255, 255, 0.2);
+            margin: 0 5px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            border-radius: 5px;
+            font-weight: bold;
+        }
+        
+        .game-over {
+            display: none;
+        }
+        
+        .final-score {
+            font-size: 48px;
+            color: #ffcc00;
+            margin: 20px 0;
+        }
+        
+        .road-line {
+            position: absolute;
+            width: 10px;
+            height: 50px;
+            background: #fff;
+            left: 50%;
+            transform: translateX(-50%);
+        }
+        
+        footer {
+            margin-top: 20px;
+            color: #aaa;
+            font-size: 14px;
+            text-align: center;
+        }
+        
+        @media (max-width: 500px) {
+            .game-container {
+                width: 350px;
+                height: 550px;
+            }
+            
+            .dashboard {
+                width: 350px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <h1>Car Racing Game</h1>
+    
+    <div class="dashboard">
+        <div class="score">
+            <div class="value" id="score-value">0</div>
+            <div class="label">SCORE</div>
+        </div>
+        <div class="high-score">
+            <div class="value" id="high-score-value">0</div>
+            <div class="label">BEST</div>
+        </div>
+        <div class="lives">
+            <div class="value" id="lives-value">3</div>
+            <div class="label">LIVES</div>
+        </div>
+    </div>
+    
+    <div class="game-container">
+        <canvas id="game-canvas"></canvas>
+        
+        <div class="screen start-screen">
+            <div class="title">Car Racing</div>
+            <p class="instructions">Avoid obstacles and collect coins. Use arrow keys or touch controls to move your car.</p>
+            <button class="btn start-btn">START GAME</button>
+            
+            <div class="controls">
+                <div class="key">←</div>
+                <div class="key">→</div>
+                <div class="key">↑</div>
+                <div class="key">↓</div>
+            </div>
+        </div>
+        
+        <div class="screen game-over">
+            <div class="title">Game Over</div>
+            <div class="final-score" id="final-score">0</div>
+            <button class="btn restart-btn">PLAY AGAIN</button>
+        </div>
+    </div>
+    
+    <footer>
+        Use arrow keys to control the car. Avoid obstacles and collect coins for points!
+    </footer>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            // Get canvas and context
+            const canvas = document.getElementById('game-canvas');
+            const ctx = canvas.getContext('2d');
+            
+            // Set canvas dimensions
+            canvas.width = 400;
+            canvas.height = 600;
+            
+            // Game variables
+            let score = 0;
+            let highScore = localStorage.getItem('highScore') || 0;
+            let lives = 3;
+            let gameSpeed = 2;
+            let gameRunning = false;
+            let frameCount = 0;
+            
+            // Update high score display
+            document.getElementById('high-score-value').textContent = highScore;
+            
+            // Player car
+            const player = {
+                x: canvas.width / 2 - 15,
+                y: canvas.height - 100,
+                width: 30,
+                height: 50,
+                speed: 5,
+                color: '#ff3300'
+            };
+            
+            // Arrays for game objects
+            let obstacles = [];
+            let coins = [];
+            let roadLines = [];
+            
+            // Keys state
+            const keys = {
+                ArrowLeft: false,
+                ArrowRight: false,
+                ArrowUp: false,
+                ArrowDown: false
+            };
+            
+            // Initialize road lines
+            function initRoadLines() {
+                for (let y = -50; y < canvas.height; y += 100) {
+                    roadLines.push({
+                        x: canvas.width / 2 - 5,
+                        y: y,
+                        width: 10,
+                        height: 50
+                    });
+                }
+            }
+            
+            // Draw player car
+            function drawPlayer() {
+                // Car body
+                ctx.fillStyle = player.color;
+                ctx.fillRect(player.x, player.y, player.width, player.height);
+                
+                // Windows
+                ctx.fillStyle = '#aaffff';
+                ctx.fillRect(player.x + 5, player.y + 5, player.width - 10, 10);
+                ctx.fillRect(player.x + 5, player.y + 25, player.width - 10, 10);
+                
+                // Wheels
+                ctx.fillStyle = '#333';
+                ctx.fillRect(player.x - 2, player.y + 5, 4, 10);
+                ctx.fillRect(player.x - 2, player.y + 35, 4, 10);
+                ctx.fillRect(player.x + player.width - 2, player.y + 5, 4, 10);
+                ctx.fillRect(player.x + player.width - 2, player.y + 35, 4, 10);
+            }
+            
+            // Draw road lines
+            function drawRoadLines() {
+                ctx.fillStyle = '#fff';
+                for (let line of roadLines) {
+                    ctx.fillRect(line.x, line.y, line.width, line.height);
+                }
+            }
+            
+            // Update road lines
+            function updateRoadLines() {
+                for (let i = 0; i < roadLines.length; i++) {
+                    roadLines[i].y += gameSpeed;
+                    
+                    if (roadLines[i].y > canvas.height) {
+                        roadLines[i].y = -50;
+                    }
+                }
+            }
+            
+            // Create new obstacle
+            function createObstacle() {
+                const width = 40;
+                const height = 60;
+                const x = Math.random() * (canvas.width - width);
+                
+                obstacles.push({
+                    x: x,
+                    y: -height,
+                    width: width,
+                    height: height,
+                    color: '#5555ff'
+                });
+            }
+            
+            // Create new coin
+            function createCoin() {
+                const radius = 10;
+                const x = Math.random() * (canvas.width - radius * 2) + radius;
+                
+                coins.push({
+                    x: x,
+                    y: -radius * 2,
+                    radius: radius,
+                    collected: false
+                });
+            }
+            
+            // Draw obstacles
+            function drawObstacles() {
+                for (let obstacle of obstacles) {
+                    // Car body
+                    ctx.fillStyle = obstacle.color;
+                    ctx.fillRect(obstacle.x, obstacle.y, obstacle.width, obstacle.height);
+                    
+                    // Windows
+                    ctx.fillStyle = '#aaffff';
+                    ctx.fillRect(obstacle.x + 5, obstacle.y + 5, obstacle.width - 10, 10);
+                    ctx.fillRect(obstacle.x + 5, obstacle.y + 25, obstacle.width - 10, 10);
+                    
+                    // Wheels
+                    ctx.fillStyle = '#333';
+                    ctx.fillRect(obstacle.x - 2, obstacle.y + 5, 4, 10);
+                    ctx.fillRect(obstacle.x - 2, obstacle.y + 35, 4, 10);
+                    ctx.fillRect(obstacle.x + obstacle.width - 2, obstacle.y + 5, 4, 10);
+                    ctx.fillRect(obstacle.x + obstacle.width - 2, obstacle.y + 35, 4, 10);
+                }
+            }
+            
+            // Draw coins
+            function drawCoins() {
+                for (let coin of coins) {
+                    if (!coin.collected) {
+                        ctx.beginPath();
+                        ctx.arc(coin.x, coin.y, coin.radius, 0, Math.PI * 2);
+                        ctx.fillStyle = '#ffcc00';
+                        ctx.fill();
+                        
+                        ctx.beginPath();
+                        ctx.arc(coin.x, coin.y, coin.radius - 3, 0, Math.PI * 2);
+                        ctx.fillStyle = '#ffdd33';
+                        ctx.fill();
+                    }
+                }
+            }
+            
+            // Update obstacles
+            function updateObstacles() {
+                for (let i = obstacles.length - 1; i >= 0; i--) {
+                    obstacles[i].y += gameSpeed;
+                    
+                    // Remove obstacles that are off screen
+                    if (obstacles[i].y > canvas.height) {
+                        obstacles.splice(i, 1);
+                        score += 1;
+                        document.getElementById('score-value').textContent = score;
+                    }
+                }
+            }
+            
+            // Update coins
+            function updateCoins() {
+                for (let i = coins.length - 1; i >= 0; i--) {
+                    coins[i].y += gameSpeed;
+                    
+                    // Remove coins that are off screen
+                    if (coins[i].y > canvas.height) {
+                        coins.splice(i, 1);
+                    }
+                }
+            }
+            
+            // Check collisions
+            function checkCollisions() {
+                // Check obstacle collisions
+                for (let obstacle of obstacles) {
+                    if (
+                        player.x < obstacle.x + obstacle.width &&
+                        player.x + player.width > obstacle.x &&
+                        player.y < obstacle.y + obstacle.height &&
+                        player.y + player.height > obstacle.y
+                    ) {
+                        // Collision detected
+                        lives--;
+                        document.getElementById('lives-value').textContent = lives;
+                        
+                        // Remove the obstacle
+                        obstacles.splice(obstacles.indexOf(obstacle), 1);
+                        
+                        if (lives <= 0) {
+                            endGame();
+                        }
+                    }
+                }
+                
+                // Check coin collisions
+                for (let coin of coins) {
+                    if (!coin.collected) {
+                        const dx = player.x + player.width / 2 - coin.x;
+                        const dy = player.y + player.height / 2 - coin.y;
+                        const distance = Math.sqrt(dx * dx + dy * dy);
+                        
+                        if (distance < player.width / 2 + coin.radius) {
+                            // Coin collected
+                            coin.collected = true;
+                            score += 5;
+                            document.getElementById('score-value').textContent = score;
+                            
+                            // Remove the coin
+                            coins.splice(coins.indexOf(coin), 1);
+                        }
+                    }
+                }
+            }
+            
+            // Update game state
+            function update() {
+                if (!gameRunning) return;
+                
+                // Move player
+                if (keys.ArrowLeft && player.x > 0) {
+                    player.x -= player.speed;
+                }
+                if (keys.ArrowRight && player.x < canvas.width - player.width) {
+                    player.x += player.speed;
+                }
+                if (keys.ArrowUp && player.y > 0) {
+                    player.y -= player.speed;
+                }
+                if (keys.ArrowDown && player.y < canvas.height - player.height) {
+                    player.y += player.speed;
+                }
+                
+                // Update road lines
+                updateRoadLines();
+                
+                // Create new obstacles periodically
+                if (frameCount % 120 === 0) {
+                    createObstacle();
+                }
+                
+                // Create new coins periodically
+                if (frameCount % 180 === 0) {
+                    createCoin();
+                }
+                
+                // Update obstacles and coins
+                updateObstacles();
+                updateCoins();
+                
+                // Check for collisions
+                checkCollisions();
+                
+                // Increase game speed gradually
+                if (frameCount % 1000 === 0) {
+                    gameSpeed += 0.5;
+                }
+                
+                frameCount++;
+            }
+            
+            // Draw game scene
+            function draw() {
+                // Clear canvas
+                ctx.fillStyle = '#222';
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+                
+                // Draw road
+                ctx.fillStyle = '#333';
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+                
+                // Draw road lines
+                drawRoadLines();
+                
+                // Draw player
+                drawPlayer();
+                
+                // Draw obstacles
+                drawObstacles();
+                
+                // Draw coins
+                drawCoins();
+            }
+            
+            // Game loop
+            function gameLoop() {
+                update();
+                draw();
+                requestAnimationFrame(gameLoop);
+            }
+            
+            // Start game
+            function startGame() {
+                // Reset game state
+                score = 0;
+                lives = 3;
+                gameSpeed = 2;
+                frameCount = 0;
+                obstacles = [];
+                coins = [];
+                
+                // Update displays
+                document.getElementById('score-value').textContent = score;
+                document.getElementById('lives-value').textContent = lives;
+                
+                // Hide start screen
+                document.querySelector('.start-screen').style.display = 'none';
+                document.querySelector('.game-over').style.display = 'none';
+                
+                // Start game
+                gameRunning = true;
+                
+                // Initialize road lines
+                initRoadLines();
+            }
+            
+            // End game
+            function endGame() {
+                gameRunning = false;
+                
+                // Update high score if needed
+                if (score > highScore) {
+                    highScore = score;
+                    localStorage.setItem('highScore', highScore);
+                    document.getElementById('high-score-value').textContent = highScore;
+                }
+                
+                // Show game over screen
+                document.getElementById('final-score').textContent = score;
+                document.querySelector('.game-over').style.display = 'flex';
+            }
+            
+            // Event listeners
+            document.querySelector('.start-btn').addEventListener('click', startGame);
+            document.querySelector('.restart-btn').addEventListener('click', startGame);
+            
+            // Keyboard controls
+            document.addEventListener('keydown', function(e) {
+                if (keys.hasOwnProperty(e.key)) {
+                    keys[e.key] = true;
+                }
+            });
+            
+            document.addEventListener('keyup', function(e) {
+                if (keys.hasOwnProperty(e.key)) {
+                    keys[e.key] = false;
+                }
+            });
+            
+            // Touch controls for mobile
+            canvas.addEventListener('touchmove', function(e) {
+                e.preventDefault();
+                const touch = e.touches[0];
+                const rect = canvas.getBoundingClientRect();
+                
+                player.x = touch.clientX - rect.left - player.width / 2;
+                
+                // Keep player within canvas bounds
+                if (player.x < 0) player.x = 0;
+                if (player.x > canvas.width - player.width) {
+                    player.x = canvas.width - player.width;
+                }
+            });
+            
+            // Start the game loop
+            gameLoop();
+        });
+    </script>
+</body>
+</html>
